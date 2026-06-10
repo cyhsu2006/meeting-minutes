@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>會議紀錄產生器</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Microsoft JhengHei', 'Noto Sans TC', Arial, sans-serif;
+    background: #f0f2f5;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.1);
+    width: 100%;
+    max-width: 680px;
+    padding: 36px 40px;
+  }
+  h1 {
+    font-size: 1.5rem;
+    color: #1a1a2e;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 28px;
+  }
+  label { display: block; font-size: 0.9rem; font-weight: 600; color: #333; margin-bottom: 6px; }
+  input[type=password], input[type=text] {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid #ddd;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: #4f46e5; }
+  .drop-zone {
+    border: 2px dashed #c7d2fe;
+    border-radius: 10px;
+    background: #f5f3ff;
+    padding: 36px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+    margin-bottom: 20px;
+  }
+  .drop-zone.drag-over { background: #ede9fe; border-color: #6366f1; }
+  .drop-zone input[type=file] { display: none; }
+  .drop-zone .icon { font-size: 2.5rem; margin-bottom: 8px; }
+  .drop-zone p { color: #555; font-size: 0.95rem; }
+  .drop-zone .hint { color: #888; font-size: 0.8rem; margin-top: 6px; }
+  .file-name { margin-top: 10px; font-size: 0.85rem; color: #4f46e5; font-weight: 500; }
+  .btn {
+    width: 100%;
+    padding: 13px;
+    background: #4f46e5;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn:hover:not(:disabled) { background: #4338ca; }
+  .btn:disabled { background: #a5b4fc; cursor: not-allowed; }
+  .form-group { margin-bottom: 20px; }
+  /* Progress */
+  #progress-section { display: none; margin-top: 28px; }
+  .progress-bar-bg {
+    background: #e0e7ff;
+    border-radius: 99px;
+    height: 12px;
+    overflow: hidden;
+    margin: 10px 0 6px;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #6366f1, #818cf8);
+    border-radius: 99px;
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+  .progress-msg { font-size: 0.88rem; color: #555; }
+  /* Result */
+  #result-section { display: none; margin-top: 28px; }
+  .result-header { font-weight: 700; font-size: 1rem; color: #1a1a2e; margin-bottom: 12px; }
+  .minutes-box {
+    background: #f9f9fb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 20px;
+    white-space: pre-wrap;
+    font-size: 0.88rem;
+    line-height: 1.8;
+    max-height: 480px;
+    overflow-y: auto;
+    color: #222;
+    margin-bottom: 16px;
+  }
+  .dl-row { display: flex; gap: 12px; }
+  .dl-btn {
+    flex: 1;
+    padding: 11px;
+    border-radius: 8px;
+    border: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    display: inline-block;
+    transition: opacity 0.2s;
+  }
+  .dl-btn:hover { opacity: 0.85; }
+  .dl-docx { background: #2563eb; color: #fff; }
+  .dl-pdf  { background: #dc2626; color: #fff; }
+  .dl-btn.disabled { background: #ccc; color: #666; pointer-events: none; }
+  .transcript-toggle {
+    font-size: 0.82rem;
+    color: #6366f1;
+    cursor: pointer;
+    text-decoration: underline;
+    margin-top: 12px;
+    display: inline-block;
+  }
+  #transcript-box {
+    display: none;
+    background: #f0f0f0;
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 0.8rem;
+    line-height: 1.6;
+    max-height: 240px;
+    overflow-y: auto;
+    margin-top: 8px;
+    white-space: pre-wrap;
+    color: #444;
+  }
+  .error-msg { color: #dc2626; font-size: 0.9rem; padding: 12px; background: #fef2f2; border-radius: 8px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎙 會議紀錄產生器</h1>
+  <p class="subtitle">上傳會議錄音，自動轉成正式會議紀錄</p>
+
+  <div class="form-group">
+    <label for="password">存取密碼</label>
+    <input type="password" id="password" placeholder="請輸入密碼" autocomplete="current-password">
+  </div>
+
+  <div class="form-group">
+    <label>上傳錄音檔</label>
+    <div class="drop-zone" id="dropZone">
+      <div class="icon">📂</div>
+      <p>拖曳檔案到此處，或點擊選擇</p>
+      <div class="hint">支援：MP3, MP4, WAV, M4A, OGG, FLAC, MOV, AAC（最大 500MB）</div>
+      <input type="file" id="fileInput" accept=".mp3,.mp4,.wav,.m4a,.ogg,.flac,.mov,.webm,.aac,.wma">
+    </div>
+    <div class="file-name" id="fileName"></div>
+  </div>
+
+  <button class="btn" id="uploadBtn" disabled onclick="startUpload()">開始產生會議紀錄</button>
+
+  <div id="progress-section">
+    <div class="progress-bar-bg"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="progress-msg" id="progressMsg">處理中…</div>
+  </div>
+
+  <div id="result-section">
+    <div class="result-header">✅ 會議紀錄已完成</div>
+    <div class="minutes-box" id="minutesBox"></div>
+    <div class="dl-row">
+      <a class="dl-btn dl-docx" id="dlDocx" href="#">⬇ 下載 DOCX</a>
+      <a class="dl-btn dl-pdf"  id="dlPdf"  href="#">⬇ 下載 PDF</a>
+    </div>
+    <span class="transcript-toggle" onclick="toggleTranscript()">查看原始逐字稿</span>
+    <div id="transcript-box"></div>
+  </div>
+
+  <div id="error-section"></div>
+</div>
+
+<script>
+let selectedFile = null;
+let currentJobId = null;
+let pollTimer = null;
+let savedPassword = '';
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const uploadBtn = document.getElementById('uploadBtn');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) setFile(fileInput.files[0]); });
+document.getElementById('password').addEventListener('input', checkReady);
+
+function setFile(f) {
+  selectedFile = f;
+  document.getElementById('fileName').textContent = '已選擇：' + f.name + ' (' + (f.size/1024/1024).toFixed(1) + ' MB)';
+  checkReady();
+}
+
+function checkReady() {
+  uploadBtn.disabled = !(selectedFile && document.getElementById('password').value);
+}
+
+async function startUpload() {
+  const pwd = document.getElementById('password').value;
+  if (!pwd || !selectedFile) return;
+  savedPassword = pwd;
+
+  uploadBtn.disabled = true;
+  document.getElementById('error-section').innerHTML = '';
+  document.getElementById('result-section').style.display = 'none';
+
+  const form = new FormData();
+  form.append('file', selectedFile);
+  form.append('password', pwd);
+
+  showProgress(2, '上傳中…');
+
+  try {
+    const resp = await fetch('/api/upload', { method: 'POST', body: form });
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.detail || '上傳失敗');
+    }
+    const data = await resp.json();
+    currentJobId = data.job_id;
+    pollStatus();
+  } catch (e) {
+    showError(e.message);
+    uploadBtn.disabled = false;
+  }
+}
+
+function pollStatus() {
+  pollTimer = setInterval(async () => {
+    try {
+      const resp = await fetch('/api/status/' + currentJobId);
+      const data = await resp.json();
+      showProgress(data.progress, data.message);
+      if (data.status === 'done') {
+        clearInterval(pollTimer);
+        showResult(data);
+      } else if (data.status === 'error') {
+        clearInterval(pollTimer);
+        showError(data.message);
+        uploadBtn.disabled = false;
+      }
+    } catch {}
+  }, 3000);
+}
+
+function showProgress(pct, msg) {
+  document.getElementById('progress-section').style.display = 'block';
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressMsg').textContent = msg || '';
+}
+
+function showResult(data) {
+  document.getElementById('progress-section').style.display = 'none';
+  document.getElementById('result-section').style.display = 'block';
+  document.getElementById('minutesBox').textContent = data.minutes || '';
+  document.getElementById('transcript-box').textContent = data.transcript || '';
+
+  const dlDocx = document.getElementById('dlDocx');
+  const dlPdf  = document.getElementById('dlPdf');
+
+  if (data.docx) {
+    dlDocx.href = '/api/download/' + encodeURIComponent(data.docx) + '?password=' + encodeURIComponent(savedPassword);
+    dlDocx.classList.remove('disabled');
+  } else {
+    dlDocx.classList.add('disabled');
+  }
+  if (data.pdf) {
+    dlPdf.href = '/api/download/' + encodeURIComponent(data.pdf) + '?password=' + encodeURIComponent(savedPassword);
+    dlPdf.classList.remove('disabled');
+  } else {
+    dlPdf.classList.add('disabled');
+  }
+
+  uploadBtn.disabled = false;
+}
+
+function showError(msg) {
+  document.getElementById('error-section').innerHTML = '<div class="error-msg">❌ ' + msg + '</div>';
+  document.getElementById('progress-section').style.display = 'none';
+}
+
+function toggleTranscript() {
+  const box = document.getElementById('transcript-box');
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+</script>
+</body>
+</html>
